@@ -1,0 +1,22 @@
+# Entorno virtual de Python
+.venv/
+venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Bases de datos privadas
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Claves API y credenciales
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Archivos temporales de Windows
+Thumbs.db
+Desktop.ini
