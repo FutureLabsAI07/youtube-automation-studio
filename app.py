@@ -1,5 +1,14 @@
 import streamlit as st
-from database import init_db, save_project, get_projects, delete_project
+from database import (
+    init_db,
+    update_database,
+    save_project,
+    get_projects,
+    delete_project,
+    save_script,
+    get_script
+)
+from ai_engine import generate_script
 
 st.set_page_config(
     page_title="YouTube Automation Studio",
@@ -8,6 +17,7 @@ st.set_page_config(
 )
 
 init_db()
+update_database()
 
 st.title("🚀 YouTube Automation Studio")
 
@@ -22,20 +32,22 @@ if pagina == "Inicio":
 
     st.header("Panel principal")
 
-    st.write(
-        "Bienvenido a tu plataforma inteligente "
-        "de creación de vídeos."
-    )
+    st.write("Tu plataforma inteligente de creación de vídeos.")
 
     proyectos = get_projects()
 
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
 
     col1.metric("Proyectos totales", len(proyectos))
 
     col2.metric(
-        "Proyectos pendientes",
+        "Pendientes",
         sum(p["estado"] == "Pendiente" for p in proyectos)
+    )
+
+    col3.metric(
+        "Guiones generados",
+        sum(p["estado"] == "Guion generado" for p in proyectos)
     )
 
 elif pagina == "Crear vídeo":
@@ -98,32 +110,82 @@ elif pagina == "Mis proyectos":
 
     for proyecto in proyectos:
 
-        with st.expander(
-            f"🎬 {proyecto['tema']}"
-        ):
+        pid = proyecto["id"]
 
-            st.write("**ID:**", proyecto["id"])
+        with st.expander(f"🎬 {proyecto['tema']}"):
+
+            st.write("**ID:**", pid)
             st.write("**Duración:**", proyecto["duracion"])
             st.write("**Estilo:**", proyecto["estilo"])
             st.write("**Público:**", proyecto["publico"])
             st.write("**Fecha:**", proyecto["fecha"])
             st.write("**Estado:**", proyecto["estado"])
 
+            st.divider()
+
+            st.subheader("🤖 Generador de guiones")
+
+            if st.button(
+                "Generar guion con IA",
+                key=f"generar_{pid}"
+            ):
+
+                with st.spinner("Generando guion..."):
+
+                    resultado = generate_script(
+                        proyecto["tema"],
+                        proyecto["duracion"],
+                        proyecto["estilo"],
+                        proyecto["publico"]
+                    )
+
+                if resultado["success"] and resultado["script"].strip():
+
+                    save_script(pid, resultado["script"])
+                    st.rerun()
+
+                else:
+                    st.error(
+                        resultado.get("error", "El modelo no ha generado texto.")
+                    )
+
+            guion = get_script(pid)
+
+            if guion:
+
+                st.subheader("📝 Guion generado")
+
+                st.text_area(
+                    "Contenido del guion",
+                    value=guion,
+                    height=400,
+                    disabled=True,
+                    key=f"guion_{pid}"
+                )
+
+                st.download_button(
+                    "⬇️ Descargar guion",
+                    data=guion,
+                    file_name=f"guion_{pid}.txt",
+                    mime="text/plain",
+                    key=f"descargar_{pid}"
+                )
+
+            st.divider()
+
             confirmar = st.checkbox(
                 "Confirmar eliminación",
-                key=f"confirmar_{proyecto['id']}"
+                key=f"confirmar_{pid}"
             )
 
             if st.button(
                 "🗑️ Eliminar proyecto",
-                key=f"eliminar_{proyecto['id']}",
+                key=f"eliminar_{pid}",
                 disabled=not confirmar
             ):
-                delete_project(proyecto["id"])
+                delete_project(pid)
                 st.rerun()
 
 st.divider()
 
-st.caption(
-    "YouTube Automation Studio | Versión 0.2.0"
-)
+st.caption("YouTube Automation Studio | Versión 0.3.0")
